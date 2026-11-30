@@ -68,7 +68,8 @@ def decile_returns(preds: pd.DataFrame, fwd1: np.ndarray, col: str, n_bins: int 
     df = df.dropna()
     g = df.groupby("t")[col]
     rank, n = g.rank(method="first"), g.transform("size")
-    df["bin"] = (np.ceil(rank * n_bins / n) - 1).clip(0, n_bins - 1).astype(int)
+    # same edges as pd.qcut on the ranks: bin k holds ranks in (1 + k(n-1)/B, 1 + (k+1)(n-1)/B]
+    df["bin"] = (np.ceil((rank - 1) * n_bins / (n - 1).clip(lower=1)) - 1).clip(0, n_bins - 1).astype(int)
     df["r_x"] = df["r"] - df.groupby("t")["r"].transform("mean")
     return df.groupby("bin")["r_x"].mean() * 252
 
