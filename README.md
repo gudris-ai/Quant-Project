@@ -61,7 +61,7 @@ probabilistic and deflated Sharpe ratios, quantile calibration, IC by year, and 
 ## Results (CPU run, equity track)
 
 `configs/equity.yaml`, 8 walk-forward folds with 2-year test blocks, out-of-sample 2012-01 to 2026-11, about 500
-historical S&P 500 members a day, 1 seed, 0.47M parameters, about 9 CPU-hours. Daily rank IC is against open-to-open
+historical S&P 500 members a day, 1 seed, 0.47M parameters, about 1.5 hours on 8 CPU cores. Daily rank IC is against open-to-open
 forward returns. Long-short is top minus bottom decile, 5 bps per side.
 
 | signal | IC 1d | IC 5d | IC 20d | ICIR 20d | net Sharpe, daily rebalance | net Sharpe, score EWMA hl=5 |
