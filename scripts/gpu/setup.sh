@@ -39,10 +39,10 @@ PY
 
 if [ "$MODE" = "--train-only" ]; then
   if [ -n "${PANELS:-}" ] && [ -f "$PANELS" ]; then
-    tar xf "$PANELS"
+    tar xf "$PANELS" --wildcards "data/*"
   elif [ -n "${PANELS:-}" ]; then
     H=(); [ -n "${GITHUB_TOKEN:-}" ] && H=(-H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/octet-stream")
-    curl -fL "${H[@]}" -o panels.tar "$PANELS" && tar xf panels.tar && rm panels.tar
+    curl -fL "${H[@]}" -o panels.tar "$PANELS" && tar xf panels.tar --wildcards "data/*" && rm panels.tar
   else
     D=$(mktemp -d "$DIR/.panels.XXXX")
     git clone --depth 1 "$DATA_REPO" "$D"
@@ -50,7 +50,7 @@ if [ "$MODE" = "--train-only" ]; then
       tarf=${sha%.sha256}
       cat "$tarf".part-* > "$tarf"
       (cd "$D" && sha256sum -c "$(basename "$sha")")
-      tar xf "$tarf" && rm "$tarf"
+      tar xf "$tarf" --wildcards "data/*" && rm "$tarf"
     done
     rm -rf "$D"
   fi
