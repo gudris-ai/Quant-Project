@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from marketformer.evaluation.metrics import daily_ic, ic_summary, perf_stats
+from marketformer.evaluation.metrics import daily_ic_series, ic_summary, perf_stats
 
 
 @dataclass
@@ -66,7 +66,10 @@ def decile_returns(preds: pd.DataFrame, fwd1: np.ndarray, col: str, n_bins: int 
     df = preds[["t", "asset", col]].dropna().copy()
     df["r"] = fwd1[df["t"].values, df["asset"].values]
     df = df.dropna()
-    df["bin"] = df.groupby("t")[col].transform(lambda s: pd.qcut(s.rank(method="first"), n_bins, labels=False))
+    g = df.groupby("t")[col]
+    rank, n = g.rank(method="first"), g.transform("size")
+    # same edges as pd.qcut on the ranks: bin k holds ranks in (1 + k(n-1)/B, 1 + (k+1)(n-1)/B]
+    df["bin"] = (np.ceil((rank - 1) * n_bins / (n - 1).clip(lower=1)) - 1).clip(0, n_bins - 1).astype(int)
     df["r_x"] = df["r"] - df.groupby("t")["r"].transform("mean")
     return df.groupby("bin")["r_x"].mean() * 252
 
@@ -81,9 +84,7 @@ def ic_report(preds: pd.DataFrame, fwd: np.ndarray, universe: np.ndarray, horizo
         t, a = preds["t"].values, preds["asset"].values
         y = fwd[t, a, h]
         m = np.isfinite(y) & np.isfinite(preds[col].values)
-        ic = daily_ic(t[m], preds[col].values[m], y[m])
-        dates = np.unique(t[m])
-        s = pd.Series(ic, index=dates[: len(ic)])
+        s = daily_ic_series(t[m], preds[col].values[m], y[m])
         out[f"h{hz}"] = ic_summary(s, periods_per_year, overlap=hz)
     return out
 
@@ -92,7 +93,6 @@ def ic_by_year(preds: pd.DataFrame, fwd: np.ndarray, col: str, h: int, dates: np
     t, a = preds["t"].values, preds["asset"].values
     y = fwd[t, a, h]
     m = np.isfinite(y) & np.isfinite(preds[col].values)
-    df = pd.DataFrame({"t": t[m], "s": preds[col].values[m], "y": y[m]})
-    ics = df.groupby("t").apply(lambda g: g["s"].rank().corr(g["y"].rank()) if len(g) >= 10 else np.nan)
+    ics = daily_ic_series(t[m], preds[col].values[m], y[m])
     years = pd.DatetimeIndex(dates[ics.index.values]).year
     return ics.groupby(years).mean()

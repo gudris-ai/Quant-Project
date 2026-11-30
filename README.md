@@ -86,6 +86,26 @@ forward returns. Long-short is top minus bottom decile, 5 bps per side.
 - Cross-sectional prediction on large-cap US equities is hard. On this setup the multimodal transformer does not beat
   gradient-boosted trees on the same inputs.
 
+## Results (CPU run, crypto track)
+
+`configs/crypto_cpu.yaml`, 12 Binance USD-M perpetuals, 15-minute bars, horizons of 4/16/48 bars (1h/4h/12h).
+Five half-year walk-forward folds with out-of-sample data from 2024-07 to 2026-11, about 1 hour on 8 CPU cores.
+Long-short is top minus bottom quantile, 4 bps per side, rebalanced every 4 bars.
+
+| signal | IC 1h | IC 4h | IC 12h | net Sharpe, hourly, decile | net Sharpe, EWMA hl=12, tercile |
+|---|---|---|---|---|---|
+| MarketFormer h4 | 0.022 | 0.036 | 0.053 | -4.4 | 0.29 |
+| Ridge h48 | 0.023 | 0.036 | 0.054 | -6.0 | 0.48 |
+| LightGBM h48 | 0.012 | 0.020 | 0.029 | -4.5 | 0.10 |
+| blend h4 | 0.029 | 0.038 | 0.049 | -13.3 | -0.41 |
+
+- **ICs look large, but costs dominate.** With 12 assets the decile book holds 1 coin per side. Trading it hourly
+  loses everything to costs.
+- **Smoothed and tercile settings were chosen after seeing the results.** No deflated Sharpe exceeds 0.08.
+- **Order-book depth adds nothing.** Removing it at test time leaves IC unchanged (0.022/0.036/0.053), and so does
+  removing market context. Fundamentals do not exist here; the static token is only the symbol embedding.
+- Quantile coverage is 11/25/49/74/90% for the 10/25/50/75/90% levels.
+
 ## Layout
 
 ```
