@@ -31,6 +31,7 @@ model:
   modality_dropout: 0.15
   quantiles: [0.1, 0.25, 0.5, 0.75, 0.9]
   use_cross_section: true
+  wide: false                    # static->score linear skip; hurt in the 2016 diagnostic fold
   disabled: []
 
 pretrain:
