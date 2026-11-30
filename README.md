@@ -58,6 +58,33 @@ The crypto track uses `download-crypto`, `build-crypto` and `configs/crypto.yaml
 Daily rank IC and ICIR per horizon, decile long-short portfolios with 5 bps per-side costs, turnover, drawdown,
 probabilistic and deflated Sharpe ratios, quantile calibration, IC by year, and modality ablations.
 
+## Results (CPU run, equity track)
+
+`configs/equity.yaml`, 8 walk-forward folds with 2-year test blocks, out-of-sample 2012-01 to 2026-11, about 500
+historical S&P 500 members a day, 1 seed, 0.47M parameters, about 9 CPU-hours. Daily rank IC is against open-to-open
+forward returns. Long-short is top minus bottom decile, 5 bps per side.
+
+| signal | IC 1d | IC 5d | IC 20d | ICIR 20d | net Sharpe, daily rebalance | net Sharpe, score EWMA hl=5 |
+|---|---|---|---|---|---|---|
+| MarketFormer h5 | 0.006 | 0.011 | 0.013 | 0.29 | -0.26 | 0.08 |
+| LightGBM h5 | 0.013 | 0.017 | 0.027 | 0.62 | -0.08 | 0.40 |
+| Ridge h20 | 0.007 | 0.012 | 0.020 | 0.66 | -0.16 | 0.37 |
+| blend h5 (MarketFormer + LightGBM ranks) | 0.012 | 0.017 | 0.024 | 0.59 | -0.23 | 0.36 |
+| composite factor | 0.010 | 0.012 | 0.012 | 0.33 | -0.25 | -0.04 |
+
+- No signal is statistically significant after costs. Every deflated Sharpe ratio is below 0.6, against a usual bar
+  of 0.95.
+- Quantiles are well calibrated. Realized coverage of the 10/25/50/75/90% quantiles is 10/25/49/74/90%.
+- Test-time ablation of the full model, IC at 1d/5d/20d:
+  - full model: 0.006/0.010/0.011
+  - no news: 0.006/0.006/-0.001
+  - no fundamentals: 0.003/0.006/0.010
+  - no market context: 0.008/0.007/0.005
+- News carries most of the 20-day signal, and fundamentals most of the 1-day signal.
+- Across folds, validation IC usually peaks after the first epoch. The model overfits fast at this data size.
+- Cross-sectional prediction on large-cap US equities is hard. On this setup the multimodal transformer does not beat
+  gradient-boosted trees on the same inputs.
+
 ## Layout
 
 ```
