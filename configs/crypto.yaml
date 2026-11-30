@@ -35,6 +35,7 @@ pretrain:
   epochs: 2
   lr: 0.001
   mask_ratio: 0.3
+  max_steps_per_epoch: 300
 
 train:
   seeds: [0]

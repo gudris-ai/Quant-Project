@@ -51,8 +51,8 @@ train:
   batch_dates: 8
   max_assets: 512
   max_steps_per_epoch: 1000
-  workers: 6
-  threads: 8
+  workers: 2
+  threads: 4
   device: auto
   horizon_weights: [0.5, 1.0, 1.0]
   ic_weight: 1.0

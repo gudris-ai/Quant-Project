@@ -26,6 +26,18 @@ Pick `CUDA` to match the "CUDA Version" shown by `nvidia-smi`, e.g. `cu118`, `cu
 script stops with a clear message if PyTorch cannot see the GPU. Detach with `Ctrl-b d` and reattach with
 `tmux attach -t mf`.
 
+### Train-only setup (small servers)
+
+On a machine with little RAM (for example 4 cores and 8 GB), skip the raw downloads and builds, and fetch the
+prebuilt panels (about 0.6 GB) instead:
+
+```bash
+PANELS=<panels .tar URL or local path> CUDA=cu124 bash scripts/gpu/setup.sh --train-only
+```
+
+The panels come from `bash scripts/gpu/pack_panels.sh` on a machine that ran the full build. If `PANELS` is
+a private GitHub release asset, use the asset's API URL and set `GITHUB_TOKEN` to a read-only token.
+
 ## 3. One command per experiment
 
 ```bash

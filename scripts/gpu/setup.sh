@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
 # One-time setup on a GPU server: clone, install CUDA PyTorch, download public data, build panels.
-# Usage (inside tmux):  SEC_USER_AGENT="Your Name you@email.com" bash setup.sh [--crypto]
-# Env overrides: REPO_URL, BRANCH, DIR, CUDA (PyTorch wheel tag, e.g. cu121 / cu124 / cu118).
+# Usage (inside tmux):
+#   full build:  SEC_USER_AGENT="Your Name you@email.com" bash setup.sh [--crypto]
+#   train only:  PANELS=<url or local .tar> bash setup.sh --train-only     (needs ~2 GB disk, little RAM)
+# Env overrides: REPO_URL, BRANCH, DIR, CUDA (PyTorch wheel tag, e.g. cu121 / cu124 / cu118),
+#                GITHUB_TOKEN (read token if PANELS is a private GitHub release asset API URL).
 set -euo pipefail
 REPO_URL=${REPO_URL:-https://github.com/gudris-ai/Quant-Project.git}
 BRANCH=${BRANCH:-main}
 DIR=${DIR:-$HOME/Quant-Project}
 CUDA=${CUDA:-cu121}
-: "${SEC_USER_AGENT:?set SEC_USER_AGENT=\"Your Name you@email.com\" (SEC requires a contact)}"
-export SEC_USER_AGENT
+MODE=${1:-}
+if [ "$MODE" != "--train-only" ]; then
+  : "${SEC_USER_AGENT:?set SEC_USER_AGENT=\"Your Name you@email.com\" (SEC requires a contact)}"
+  export SEC_USER_AGENT
+else
+  : "${PANELS:?set PANELS to the panels archive URL or a local path}"
+fi
 
 [ -d "$DIR/.git" ] || git clone -b "$BRANCH" "$REPO_URL" "$DIR"
 cd "$DIR"
@@ -27,10 +35,22 @@ assert torch.cuda.is_available(), "PyTorch cannot see the GPU: try another CUDA=
 print("torch", torch.__version__, "GPU", torch.cuda.get_device_name(0))
 PY
 
+if [ "$MODE" = "--train-only" ]; then
+  if [ -f "$PANELS" ]; then
+    tar xf "$PANELS"
+  else
+    H=(); [ -n "${GITHUB_TOKEN:-}" ] && H=(-H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/octet-stream")
+    curl -fL "${H[@]}" -o panels.tar "$PANELS" && tar xf panels.tar && rm panels.tar
+  fi
+  du -sh data/processed*
+  echo "SETUP OK (train-only) $(git rev-parse --short HEAD)"
+  exit 0
+fi
+
 bash scripts/download_bulk.sh
 python -W ignore -m marketformer.cli download-equity --config configs/equity_gpu.yaml
 python -W ignore -m marketformer.cli build-equity --config configs/equity_gpu.yaml
-if [ "${1:-}" = "--crypto" ]; then
+if [ "$MODE" = "--crypto" ]; then
   python -W ignore -m marketformer.cli download-crypto --config configs/crypto.yaml
   python -W ignore -m marketformer.cli build-crypto --config configs/crypto.yaml
 fi
