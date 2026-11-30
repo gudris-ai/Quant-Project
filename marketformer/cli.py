@@ -69,13 +69,16 @@ def _check_resume(new: dict, run_dir: Path) -> None:
     old_path = run_dir / "config.json"
     if not old_path.exists() or not any(run_dir.glob("preds_*.parquet")):
         return
-    from marketformer.utils import load_json
+    import json
+
+    from marketformer.utils import _json_default, load_json
 
     def strip(c):
         c = {k: dict(v) if isinstance(v, dict) else v for k, v in c.items()}
         c["train"] = {k: v for k, v in c.get("train", {}).items() if k not in RUNTIME_KEYS}
         return c
 
+    new = json.loads(json.dumps(new, default=_json_default))
     if strip(load_json(old_path)) != strip(new):
         raise SystemExit(f"{run_dir} holds results from a different config; pass a new name=... or delete the run dir")
 
