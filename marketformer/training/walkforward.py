@@ -8,6 +8,8 @@ The embargo (>= longest target horizon + 1 day) guarantees no training/validatio
 """
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -126,7 +128,7 @@ def run_walkforward(cfg, panel: Panel, run_dir: str | Path) -> pd.DataFrame:
 def ensemble_seeds(preds: pd.DataFrame) -> pd.DataFrame:
     if preds["seed"].nunique() <= 1:
         return preds
-    score_cols = [c for c in preds.columns if c.startswith(("score_", "median_", "iqr_"))]
+    score_cols = [c for c in preds.columns if re.match(r"(score|median|iqr)_\d+$|q\d+_\d+$", c)]
     z = preds.copy()
     for c in score_cols:
         if c.startswith("score_"):
