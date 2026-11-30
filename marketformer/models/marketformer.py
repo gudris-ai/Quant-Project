@@ -159,6 +159,7 @@ class MarketFormer(nn.Module):
         G, N = b["price"].shape[:2]
         tok, pad, spans = self._tokens(b, masks)
         pad = self._modality_dropout(pad, spans)
+        self._static_off = pad[:, spans["static"][0]].reshape(G, N) if "static" in spans else None
         fused = self.fusion(tok, pad)
         h = fused[:, 0].reshape(G, N, -1)
         if self.cs is not None:
@@ -180,9 +181,10 @@ class MarketFormer(nn.Module):
         down = nn.functional.softplus(raw[..., :mid]).flip(-1).cumsum(-1).flip(-1)
         q = torch.cat([med - down, med, med + up], dim=-1)  # monotone (non-crossing) quantiles
         score = self.s_head(h).reshape(G, N, H)
-        if self.wide is not None:
+        if self.wide is not None and self._static_off is not None:
             x = b["static"]
             w = self.wide(torch.cat([torch.nan_to_num(x), torch.isnan(x).float()], -1)).reshape(G, N, 2, H)
+            w = w * (~self._static_off)[..., None, None]  # follows static ablation / modality dropout
             score = score + w[..., 0, :]
             q = q + w[..., 1, :, None]
         return {"quantiles": q, "score": score, "embedding": h}
