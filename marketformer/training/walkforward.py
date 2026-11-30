@@ -91,7 +91,7 @@ def run_walkforward(cfg, panel: Panel, run_dir: str | Path) -> pd.DataFrame:
         pre_ck = run_dir / f"pretrain_s{seed}.pt"
         if cfg.pretrain.get("enabled", False) and folds:
             if pre_ck.exists():
-                model.load_state_dict(torch.load(pre_ck, map_location=dev))
+                model.load_state_dict(torch.load(pre_ck, map_location=dev), strict=False)
             else:
                 hist = pretrain(model, panel, cfg, folds[0].train, dev)
                 torch.save(model.state_dict(), pre_ck)
@@ -109,7 +109,7 @@ def run_walkforward(cfg, panel: Panel, run_dir: str | Path) -> pd.DataFrame:
                 seed_everything(int(seed) + k)
                 model = build_model(panel, cfg).to(dev)
                 if pre_ck.exists():
-                    model.load_state_dict(torch.load(pre_ck, map_location=dev))
+                    model.load_state_dict(torch.load(pre_ck, map_location=dev), strict=False)
             log.info("fold %s seed %s: train %d val %d test %d dates, %d epochs", f.name, seed, len(f.train),
                      len(f.val), len(f.test), epochs)
             res = fit(model, panel, cfg, f.train, f.val, dev=dev, ckpt=ck, epochs=epochs)
