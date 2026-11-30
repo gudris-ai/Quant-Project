@@ -10,7 +10,7 @@ data:
   end: "2026-12-31"
   horizons: [1, 5, 20]
   min_price: 3.0
-  norm_fit_end: "2012-01-01"     # robust-scaling / news-PCA statistics use only data before this date
+  norm_fit_end: "2011-01-01"     # scaling / news-PCA fit ends before the first fold's validation year
   use_fundamentals: true
   use_news: true
   news_model: sentence-transformers/all-MiniLM-L6-v2
