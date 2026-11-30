@@ -81,7 +81,7 @@ def evaluate_run(cfg) -> dict:
     for name, df in signals.items():
         df = df.dropna()
         ics = ic_report(df, fwd, panel.universe, hz, "s", ppy)
-        bt = df[(df["t"] - df["t"].min()) % step == 0] if step > 1 else df
+        bt = df[df["t"] % step == 0] if step > 1 else df
         daily, st = run_backtest(bt, fwd1, "s", bcfg)
         curves[name] = daily
         row = {"signal": name}
