@@ -87,7 +87,7 @@ def build_crypto_panel(cfg) -> Path:
 
     horizons = list(c.horizons)
     fwd = np.stack([np.log(close.shift(-1 - h) / close.shift(-1)).values for h in horizons], -1).astype(np.float32)
-    tradable = (close.notna() & close.shift(-1).notna()).values & lob_ok
+    tradable = close.notna().values & lob_ok
     member = np.ones_like(tradable, dtype=bool)
 
     mkt = {

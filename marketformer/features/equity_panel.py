@@ -75,7 +75,7 @@ def build_equity_panel(cfg) -> Path:
 
     # ---- forward returns: enter at open t+1, exit at open t+1+h
     fwd = np.stack([np.log(o.shift(-1 - hz) / o.shift(-1)).values for hz in horizons], axis=-1).astype(np.float32)
-    tradable = (c.notna() & o.shift(-1).notna() & (c > float(dcfg.min_price))).values
+    tradable = (c.notna() & (c > float(dcfg.min_price))).values  # known at t; missing labels are masked separately
 
     # ---- sequence features
     sf = daily_sequence_features(o, h, l, c, v, rm)
