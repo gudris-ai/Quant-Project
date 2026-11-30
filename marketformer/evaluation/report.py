@@ -59,6 +59,13 @@ def _signals(model_preds: pd.DataFrame, base_preds: pd.DataFrame | None, horizon
             if c.rsplit("_", 1)[-1].isdigit() and c.split("_")[0] in ("ridge", "lgbm"):
                 name = f"{c.split('_')[0]} h{horizons[int(c.rsplit('_', 1)[-1])]}"
             sig[name] = base_preds[["t", "asset", c]].rename(columns={c: "s"})
+    for hz in horizons:  # equal-weight blend of cross-sectional ranks: MarketFormer + LightGBM
+        a, b = sig.get(f"MarketFormer h{hz}"), sig.get(f"lgbm h{hz}")
+        if a is None or b is None:
+            continue
+        m = a.merge(b, on=["t", "asset"], suffixes=("_a", "_b")).dropna()
+        r = m.groupby("t")[["s_a", "s_b"]].rank(pct=True)
+        sig[f"blend h{hz}"] = m[["t", "asset"]].assign(s=r.mean(axis=1).values)
     return sig
 
 
