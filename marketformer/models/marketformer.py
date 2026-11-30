@@ -106,7 +106,7 @@ class MarketFormer(nn.Module):
             pos += t.shape[1]
 
         price = b["price"]
-        if self.market_gate is not None:
+        if self.market_gate is not None and self.enabled["market"]:
             gate = 2 * torch.sigmoid(self.market_gate(b["market"][:, -1]))  # [G, F], 1.0 at init-ish
             price = price * gate[:, None, None, :]
         t, p = self.price_enc(flat(price), masks.get("price"))

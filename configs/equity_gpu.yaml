@@ -1,0 +1,75 @@
+name: equity_gpu
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  runs: runs
+
+data:
+  start: "2004-01-01"
+  end: "2026-12-31"
+  horizons: [1, 5, 20]
+  min_price: 3.0
+  norm_fit_end: "2012-01-01"     # robust-scaling / news-PCA statistics use only data before this date
+  use_fundamentals: true
+  use_news: true
+  news_model: sentence-transformers/all-MiniLM-L6-v2
+  news_pca_dim: 32
+
+model:
+  seq_len: 64
+  news_window: 10
+  patch_len: 8
+  d_model: 128
+  n_heads: 8
+  price_layers: 3
+  news_layers: 1
+  market_layers: 1
+  fusion_layers: 2
+  cs_layers: 2
+  dropout: 0.15
+  modality_dropout: 0.15
+  quantiles: [0.1, 0.25, 0.5, 0.75, 0.9]
+  use_cross_section: true
+  disabled: []
+
+pretrain:
+  enabled: true
+  epochs: 8
+  lr: 0.001
+  mask_ratio: 0.3
+  max_steps_per_epoch: 2000
+
+train:
+  seeds: [0, 1, 2]
+  epochs: 20
+  finetune_epochs: 6
+  patience: 4
+  lr: 0.0005
+  weight_decay: 0.05
+  grad_clip: 1.0
+  batch_dates: 8
+  max_assets: 512
+  max_steps_per_epoch: 1000
+  workers: 6
+  threads: 8
+  device: auto
+  horizon_weights: [0.5, 1.0, 1.0]
+  ic_weight: 1.0
+  quantile_weight: 1.0
+  listnet_weight: 0.0
+  select_horizon: 1             # index into horizons used for early stopping (5-day)
+
+walkforward:
+  first_test: "2012-01-01"
+  last_test: null
+  test_freq: year
+  val_days: 252
+  embargo_days: 22
+  warm_start: true
+
+backtest:
+  quantile: 0.1
+  cost_bps: 5.0
+  smooth_halflife: 0
+  primary_horizon: 1

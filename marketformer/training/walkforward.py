@@ -64,9 +64,17 @@ def make_folds(dates: np.ndarray, wf, seq_len: int, max_horizon: int) -> list[Fo
     return folds
 
 
+def resolve_device(name: str = "auto") -> torch.device:
+    if name == "auto":
+        name = "cuda" if torch.cuda.is_available() else "cpu"
+    return torch.device(name)
+
+
 def run_walkforward(cfg, panel: Panel, run_dir: str | Path) -> pd.DataFrame:
     run_dir = ensure_dir(run_dir)
     torch.set_num_threads(int(cfg.train.get("threads", 8)))
+    dev = resolve_device(cfg.train.get("device", "auto"))
+    log.info("device: %s", dev)
     folds = make_folds(panel.dates, cfg.walkforward, int(cfg.model.seq_len), max(panel.horizons))
     log.info("%d folds: %s", len(folds), [f.name for f in folds])
     save_json({f.name: {"train": [str(panel.dates[f.train[0]]), str(panel.dates[f.train[-1]])],
@@ -77,35 +85,35 @@ def run_walkforward(cfg, panel: Panel, run_dir: str | Path) -> pd.DataFrame:
     all_preds = []
     for seed in seeds:
         seed_everything(int(seed))
-        model = build_model(panel, cfg)
+        model = build_model(panel, cfg).to(dev)
         log.info("model params: %.2fM", sum(p.numel() for p in model.parameters()) / 1e6)
         pre_ck = run_dir / f"pretrain_s{seed}.pt"
         if cfg.pretrain.get("enabled", False) and folds:
             if pre_ck.exists():
-                model.load_state_dict(torch.load(pre_ck))
+                model.load_state_dict(torch.load(pre_ck, map_location=dev))
             else:
-                hist = pretrain(model, panel, cfg, folds[0].train)
+                hist = pretrain(model, panel, cfg, folds[0].train, dev)
                 torch.save(model.state_dict(), pre_ck)
                 save_json(hist, run_dir / f"pretrain_s{seed}.json")
         for k, f in enumerate(folds):
             pred_path = run_dir / f"preds_s{seed}_{f.name}.parquet"
             ck = run_dir / f"model_s{seed}_{f.name}.pt"
             if pred_path.exists() and ck.exists():
-                model.load_state_dict(torch.load(ck))
+                model.load_state_dict(torch.load(ck, map_location=dev))
                 all_preds.append(pd.read_parquet(pred_path))
                 continue
             warm = k > 0 and cfg.walkforward.get("warm_start", True)
             epochs = int(cfg.train.get("finetune_epochs", cfg.train.epochs)) if warm else int(cfg.train.epochs)
             if k > 0 and not warm:
                 seed_everything(int(seed) + k)
-                model = build_model(panel, cfg)
+                model = build_model(panel, cfg).to(dev)
                 if pre_ck.exists():
-                    model.load_state_dict(torch.load(pre_ck))
+                    model.load_state_dict(torch.load(pre_ck, map_location=dev))
             log.info("fold %s seed %s: train %d val %d test %d dates, %d epochs", f.name, seed, len(f.train),
                      len(f.val), len(f.test), epochs)
-            res = fit(model, panel, cfg, f.train, f.val, ckpt=ck, epochs=epochs)
+            res = fit(model, panel, cfg, f.train, f.val, dev=dev, ckpt=ck, epochs=epochs)
             save_json(res, run_dir / f"history_s{seed}_{f.name}.json")
-            p = predict(model, panel, cfg, f.test)
+            p = predict(model, panel, cfg, f.test, dev)
             p["fold"], p["seed"] = f.name, seed
             p.to_parquet(pred_path)
             all_preds.append(p)

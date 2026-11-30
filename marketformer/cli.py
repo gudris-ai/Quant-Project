@@ -86,6 +86,46 @@ def cmd_baselines(cfg):
     pd.concat(frames, ignore_index=True).to_parquet(out / "predictions.parquet")
 
 
+def cmd_ablate(cfg):
+    """Test-time modality ablation: re-predict every test fold with one modality removed from the trained model."""
+    import numpy as np
+    import pandas as pd
+    import torch
+
+    from marketformer.evaluation.metrics import daily_ic
+    from marketformer.training.trainer import build_model, predict
+    from marketformer.training.walkforward import make_folds
+
+    panel = _panel(cfg)
+    run_dir = Path(cfg.paths.runs) / cfg.name
+    folds = make_folds(panel.dates, cfg.walkforward, int(cfg.model.seq_len), max(panel.horizons))
+    seed = int(list(cfg.train.get("seeds", [0]))[0])
+    model = build_model(panel, cfg)
+    mods = ["full"] + [m for m, on in model.enabled.items() if on and m != "price"]
+    rows = []
+    for f in folds:
+        ck = run_dir / f"model_s{seed}_{f.name}.pt"
+        if not ck.exists():
+            continue
+        for m in mods:
+            model = build_model(panel, cfg)
+            model.load_state_dict(torch.load(ck, map_location="cpu"))
+            if m != "full":
+                model.enabled[m] = False
+            p = predict(model, panel, cfg, f.test)
+            for h, hz in enumerate(panel.horizons):
+                t, a = p["t"].values, p["asset"].values
+                mask = panel.target_mask[t, a, h]
+                ic = daily_ic(t[mask], p[f"score_{h}"].values[mask], panel.target[t, a, h][mask])
+                rows.append({"fold": f.name, "removed": m, "horizon": hz, "ic": float(np.nanmean(ic))})
+        log.info("ablation fold %s done", f.name)
+    df = pd.DataFrame(rows)
+    out = ensure_dir(run_dir / "report")
+    table = df.groupby(["removed", "horizon"])["ic"].mean().unstack("horizon")
+    table.to_csv(out / "ablation.csv")
+    log.info("\n%s", table.to_string(float_format=lambda x: f"{x:.4f}"))
+
+
 def cmd_evaluate(cfg):
     from marketformer.evaluation.report import evaluate_run
 
@@ -95,7 +135,7 @@ def cmd_evaluate(cfg):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="marketformer")
     ap.add_argument("command", choices=["download-equity", "build-equity", "download-crypto", "build-crypto",
-                                        "train", "baselines", "evaluate", "all"])
+                                        "train", "baselines", "evaluate", "ablate", "all"])
     ap.add_argument("--config", required=True)
     ap.add_argument("overrides", nargs="*", help="dotted key=value config overrides")
     a = ap.parse_intermixed_args(argv)
@@ -103,7 +143,7 @@ def main(argv=None):
     cmds = {
         "download-equity": cmd_download_equity, "build-equity": cmd_build_equity,
         "download-crypto": cmd_download_crypto, "build-crypto": cmd_build_crypto,
-        "train": cmd_train, "baselines": cmd_baselines, "evaluate": cmd_evaluate,
+        "train": cmd_train, "baselines": cmd_baselines, "evaluate": cmd_evaluate, "ablate": cmd_ablate,
     }
     if a.command == "all":
         for c in ("train", "baselines", "evaluate"):

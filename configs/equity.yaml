@@ -35,21 +35,22 @@ model:
 
 pretrain:
   enabled: true
-  epochs: 4
+  epochs: 2
   lr: 0.001
   mask_ratio: 0.3
+  max_steps_per_epoch: 300
 
 train:
   seeds: [0]
-  epochs: 12
-  finetune_epochs: 4
-  patience: 3
+  epochs: 6
+  finetune_epochs: 2
+  patience: 2
   lr: 0.0005
   weight_decay: 0.05
   grad_clip: 1.0
   batch_dates: 4
-  max_assets: 384
-  max_steps_per_epoch: 600
+  max_assets: 256
+  max_steps_per_epoch: 300
   workers: 2
   threads: 8
   horizon_weights: [0.5, 1.0, 1.0]
@@ -61,7 +62,7 @@ train:
 walkforward:
   first_test: "2012-01-01"
   last_test: null
-  test_freq: year
+  test_freq: 2YS                 # 2-year test blocks keep CPU refits affordable
   val_days: 252
   embargo_days: 22
   warm_start: true
