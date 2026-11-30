@@ -11,15 +11,18 @@ def _rank(x: np.ndarray) -> np.ndarray:
 def daily_ic(t: np.ndarray, score: np.ndarray, y: np.ndarray, method: str = "spearman", min_n: int = 10) -> np.ndarray:
     """Per-date cross-sectional correlation between score and realized target."""
     df = pd.DataFrame({"t": t, "s": score, "y": y}).dropna()
-    out = []
-    for _, g in df.groupby("t", sort=True):
-        if len(g) < min_n:
-            continue
-        if method == "spearman":
-            out.append(np.corrcoef(_rank(g["s"].values), _rank(g["y"].values))[0, 1])
-        else:
-            out.append(np.corrcoef(g["s"].values, g["y"].values)[0, 1])
-    return np.asarray(out, dtype=float)
+    df = df[df.groupby("t")["t"].transform("size") >= min_n]
+    if df.empty:
+        return np.asarray([], dtype=float)
+    g = df.groupby("t", sort=True)
+    if method == "spearman":
+        df[["s", "y"]] = g[["s", "y"]].rank()
+    x = df[["s", "y"]] - g[["s", "y"]].transform("mean")
+    prods = x.assign(ss=x["s"] ** 2, yy=x["y"] ** 2, sy=x["s"] * x["y"])
+    sums = prods.groupby(df["t"], sort=True)[["ss", "yy", "sy"]].sum()
+    den = np.sqrt(sums["ss"] * sums["yy"]).values
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(den > 0, sums["sy"].values / den, np.nan)
 
 
 def ic_summary(ic: pd.Series, periods_per_year: float = 252, overlap: int = 1) -> dict:
