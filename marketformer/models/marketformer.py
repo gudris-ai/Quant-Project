@@ -42,6 +42,7 @@ class ModelConfig:
     quantiles: list[float] = field(default_factory=lambda: [0.1, 0.25, 0.5, 0.75, 0.9])
     use_cross_section: bool = True
     market_gate: bool = True
+    wide: bool = True  # linear skip path from static characteristics to score/median (wide & deep)
     disabled: list[str] = field(default_factory=list)
 
 
@@ -79,6 +80,11 @@ class MarketFormer(nn.Module):
         H, Q = dims.n_horizons, len(cfg.quantiles)
         self.q_head = nn.Linear(2 * d if self.cs is not None else d, H * Q)
         self.s_head = nn.Linear(2 * d if self.cs is not None else d, H)
+        self.wide = None
+        if cfg.wide and self.enabled["static"] and dims.n_static:
+            self.wide = nn.Linear(2 * dims.n_static, 2 * H)
+            nn.init.zeros_(self.wide.weight)
+            nn.init.zeros_(self.wide.bias)
         # pretraining decoders
         self.dec_price = nn.Linear(d, cfg.patch_len * dims.n_price)
         self.dec_news = nn.Linear(d, dims.n_news) if self.enabled["news"] else None
@@ -173,7 +179,13 @@ class MarketFormer(nn.Module):
         up = nn.functional.softplus(raw[..., mid + 1 :]).cumsum(-1)
         down = nn.functional.softplus(raw[..., :mid]).flip(-1).cumsum(-1).flip(-1)
         q = torch.cat([med - down, med, med + up], dim=-1)  # monotone (non-crossing) quantiles
-        return {"quantiles": q, "score": self.s_head(h).reshape(G, N, H), "embedding": h}
+        score = self.s_head(h).reshape(G, N, H)
+        if self.wide is not None:
+            x = b["static"]
+            w = self.wide(torch.cat([torch.nan_to_num(x), torch.isnan(x).float()], -1)).reshape(G, N, 2, H)
+            score = score + w[..., 0, :]
+            q = q + w[..., 1, :, None]
+        return {"quantiles": q, "score": score, "embedding": h}
 
     # ------------------------------------------------------------------ self-supervised pretraining
     def pretrain_loss(self, b: dict, mask_ratio: float = 0.3) -> tuple[torch.Tensor, dict]:
