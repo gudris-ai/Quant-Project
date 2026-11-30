@@ -82,12 +82,15 @@ def evaluate_run(cfg) -> dict:
         df = df.dropna()
         ics = ic_report(df, fwd, panel.universe, hz, "s", ppy)
         bt = df[df["t"] % step == 0] if step > 1 else df
-        daily, st = run_backtest(bt, fwd1, "s", bcfg)
-        curves[name] = daily
         row = {"signal": name}
         for k, v in ics.items():
             row[f"IC {k}"] = v["ic_mean"]
             row[f"ICIR {k}"] = v["icir"]
+        if bt.empty:  # holdout shorter than one rebalance period: IC only
+            rows.append(row)
+            continue
+        daily, st = run_backtest(bt, fwd1, "s", bcfg)
+        curves[name] = daily
         row["PSR (net)"] = probabilistic_sharpe(daily["net"].values)
         row.update({"LS Sharpe (gross)": st["gross"].get("sharpe"), "LS Sharpe (net)": st["net"].get("sharpe"),
                     "LS ann. ret (net)": st["net"].get("ann_return"), "max DD (net)": st["net"].get("max_drawdown"),
@@ -97,7 +100,8 @@ def evaluate_run(cfg) -> dict:
             deciles[name] = decile_returns(df, fwd1, "s")
     table = pd.DataFrame(rows).set_index("signal")
     trial_sr = np.array([curves[n]["net"].mean() / curves[n]["net"].std() for n in curves])
-    table["DSR (net)"] = [deflated_sharpe(curves[n]["net"].values, trial_sr) for n in table.index]
+    table["DSR (net)"] = [deflated_sharpe(curves[n]["net"].values, trial_sr) if n in curves else np.nan
+                          for n in table.index]
     coverage = quantile_coverage(mp, panel, list(cfg.model.quantiles))
     out = ensure_dir(run_dir / "report")
     table.to_csv(out / "summary.csv")
