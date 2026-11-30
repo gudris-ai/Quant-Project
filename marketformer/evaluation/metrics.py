@@ -10,10 +10,16 @@ def _rank(x: np.ndarray) -> np.ndarray:
 
 def daily_ic(t: np.ndarray, score: np.ndarray, y: np.ndarray, method: str = "spearman", min_n: int = 10) -> np.ndarray:
     """Per-date cross-sectional correlation between score and realized target."""
+    return daily_ic_series(t, score, y, method, min_n).values
+
+
+def daily_ic_series(t: np.ndarray, score: np.ndarray, y: np.ndarray, method: str = "spearman",
+                    min_n: int = 10) -> pd.Series:
+    """Like ``daily_ic`` but indexed by date; dates with fewer than ``min_n`` assets are dropped."""
     df = pd.DataFrame({"t": t, "s": score, "y": y}).dropna()
     df = df[df.groupby("t")["t"].transform("size") >= min_n]
     if df.empty:
-        return np.asarray([], dtype=float)
+        return pd.Series([], dtype=float)
     g = df.groupby("t", sort=True)
     if method == "spearman":
         df[["s", "y"]] = g[["s", "y"]].rank()
@@ -22,7 +28,7 @@ def daily_ic(t: np.ndarray, score: np.ndarray, y: np.ndarray, method: str = "spe
     sums = prods.groupby(df["t"], sort=True)[["ss", "yy", "sy"]].sum()
     den = np.sqrt(sums["ss"] * sums["yy"]).values
     with np.errstate(invalid="ignore", divide="ignore"):
-        return np.where(den > 0, sums["sy"].values / den, np.nan)
+        return pd.Series(np.where(den > 0, sums["sy"].values / den, np.nan), index=sums.index)
 
 
 def ic_summary(ic: pd.Series, periods_per_year: float = 252, overlap: int = 1) -> dict:
