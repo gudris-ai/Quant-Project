@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marketformer"
+version = "0.1.0"
+description = "Multimodal transformer for cross-sectional return prediction from prices, order books, news and fundamentals"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "pyarrow>=12",
+  "torch>=2.1",
+  "pyyaml>=6",
+  "requests>=2.28",
+  "yfinance>=0.2.40",
+  "scikit-learn>=1.3",
+  "lightgbm>=4.0",
+  "sentence-transformers>=2.2",
+  "tqdm>=4.60",
+  "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.4"]
+
+[project.scripts]
+marketformer = "marketformer.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["marketformer*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E741", "B905"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

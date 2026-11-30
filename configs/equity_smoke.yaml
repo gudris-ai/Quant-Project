@@ -1,0 +1,12 @@
+base: equity.yaml
+name: equity_smoke
+pretrain:
+  epochs: 1
+train:
+  epochs: 1
+  finetune_epochs: 1
+  max_steps_per_epoch: 20
+  workers: 0
+walkforward:
+  first_test: "2016-01-01"
+  last_test: "2017-12-31"

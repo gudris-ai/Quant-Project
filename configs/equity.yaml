@@ -1,0 +1,75 @@
+name: equity_v1
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  runs: runs
+
+data:
+  start: "2004-01-01"
+  end: "2026-12-31"
+  horizons: [1, 5, 20]
+  min_price: 3.0
+  norm_fit_end: "2011-01-01"     # scaling / news-PCA fit ends before the first fold's validation year
+  use_fundamentals: true
+  use_news: true
+  news_model: sentence-transformers/all-MiniLM-L6-v2
+  news_pca_dim: 32
+
+model:
+  seq_len: 64
+  news_window: 10
+  patch_len: 8
+  d_model: 64
+  n_heads: 4
+  price_layers: 2
+  news_layers: 1
+  market_layers: 1
+  fusion_layers: 2
+  cs_layers: 2
+  dropout: 0.15
+  modality_dropout: 0.15
+  quantiles: [0.1, 0.25, 0.5, 0.75, 0.9]
+  use_cross_section: true
+  wide: false                    # static->score linear skip; hurt in the 2016 diagnostic fold
+  disabled: []
+
+pretrain:
+  enabled: true
+  epochs: 2
+  lr: 0.001
+  mask_ratio: 0.3
+  max_steps_per_epoch: 300
+
+train:
+  seeds: [0]
+  epochs: 6
+  finetune_epochs: 2
+  patience: 2
+  lr: 0.0005
+  weight_decay: 0.05
+  grad_clip: 1.0
+  batch_dates: 4
+  max_assets: 256
+  max_steps_per_epoch: 300
+  workers: 2
+  threads: 8
+  horizon_weights: [0.5, 1.0, 1.0]
+  ic_weight: 1.0
+  quantile_weight: 1.0
+  listnet_weight: 0.0
+  select_horizon: 1             # index into horizons used for early stopping (5-day)
+
+walkforward:
+  first_test: "2012-01-01"
+  last_test: null
+  test_freq: 2YS                 # 2-year test blocks keep CPU refits affordable
+  val_days: 252
+  embargo_days: 22
+  warm_start: true
+
+backtest:
+  quantile: 0.1
+  cost_bps: 5.0
+  smooth_halflife: 0
+  primary_horizon: 1

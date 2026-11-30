@@ -1,0 +1,71 @@
+name: crypto_v1
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  runs: runs
+
+data:
+  panel: crypto
+  symbols: [BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT, DOGEUSDT, ADAUSDT, AVAXUSDT, LINKUSDT, LTCUSDT, DOTUSDT, BCHUSDT]
+  start: "2023-01-02"
+  end: "2026-11-27"
+  bar: 15min
+  horizons: [4, 16, 48]          # 1h, 4h, 12h in 15-minute bars
+  norm_fit_end: "2024-01-01"
+
+model:
+  seq_len: 96                    # 24h of 15-minute bars
+  news_window: 0
+  patch_len: 8
+  d_model: 64
+  n_heads: 4
+  price_layers: 2
+  market_layers: 1
+  fusion_layers: 2
+  cs_layers: 1
+  dropout: 0.15
+  modality_dropout: 0.15
+  quantiles: [0.1, 0.25, 0.5, 0.75, 0.9]
+  use_cross_section: true
+  disabled: []
+
+pretrain:
+  enabled: true
+  epochs: 2
+  lr: 0.001
+  mask_ratio: 0.3
+  max_steps_per_epoch: 300
+
+train:
+  seeds: [0]
+  epochs: 8
+  finetune_epochs: 3
+  patience: 2
+  lr: 0.0005
+  weight_decay: 0.05
+  grad_clip: 1.0
+  batch_dates: 64
+  max_assets: null
+  max_steps_per_epoch: 400
+  workers: 2
+  threads: 8
+  horizon_weights: [1.0, 1.0, 0.5]
+  ic_weight: 1.0
+  quantile_weight: 1.0
+  select_horizon: 1
+
+walkforward:
+  first_test: "2024-07-01"
+  last_test: null
+  test_freq: QS
+  val_days: 5760                 # ~60 days of 15-minute bars
+  embargo_days: 50
+  warm_start: true
+
+backtest:
+  quantile: 0.25
+  cost_bps: 4.0
+  smooth_halflife: 0
+  primary_horizon: 1
+  periods_per_year: 35040
