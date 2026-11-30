@@ -1,0 +1,12 @@
+base: crypto.yaml
+name: crypto_cpu
+pretrain:
+  max_steps_per_epoch: 150
+train:
+  epochs: 4
+  finetune_epochs: 2
+  batch_dates: 32
+  max_steps_per_epoch: 200
+  threads: 7
+walkforward:
+  test_freq: 2QS                 # half-year test blocks keep CPU refits affordable
