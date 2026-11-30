@@ -29,14 +29,19 @@ script stops with a clear message if PyTorch cannot see the GPU. Detach with `Ct
 ### Train-only setup (small servers)
 
 On a machine with little RAM (for example 4 cores and 8 GB), skip the raw downloads and builds, and fetch the
-prebuilt panels (about 0.6 GB) instead:
+prebuilt panels (about 0.6 GB per archive) from the private `gudris-ai/Quant-Project-data` repo instead:
 
 ```bash
-PANELS=<panels .tar URL or local path> CUDA=cu124 bash scripts/gpu/setup.sh --train-only
+CUDA=cu124 BRANCH=<branch> bash scripts/gpu/setup.sh --train-only
 ```
 
-The panels come from `bash scripts/gpu/pack_panels.sh` on a machine that ran the full build. If `PANELS` is
-a private GitHub release asset, use the asset's API URL and set `GITHUB_TOKEN` to a read-only token.
+`git clone` asks for your GitHub username and a token with read access to that repo. Use a fine-grained token
+limited to `Quant-Project-data` with Contents: read-only. Alternatives: `DATA_REPO=<other git URL>`, or
+`PANELS=<.tar URL or local path>` for a single archive. To publish new panels:
+`bash scripts/gpu/pack_panels.sh ../Quant-Project-data <name> <dirs...>`, then commit and push that repo.
+
+Without the news archive, train on the no-news panel:
+`bash scripts/gpu/run.sh configs/equity_gpu.yaml name=equity_gpu_nonews paths.processed=data/processed_nonews data.use_news=false`
 
 ## 3. One command per experiment
 

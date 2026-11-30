@@ -2,7 +2,9 @@
 # One-time setup on a GPU server: clone, install CUDA PyTorch, download public data, build panels.
 # Usage (inside tmux):
 #   full build:  SEC_USER_AGENT="Your Name you@email.com" bash setup.sh [--crypto]
-#   train only:  PANELS=<url or local .tar> bash setup.sh --train-only     (needs ~2 GB disk, little RAM)
+#   train only:  bash setup.sh --train-only    (needs ~2 GB disk, little RAM)
+#                panels come from DATA_REPO (default: private gudris-ai/Quant-Project-data, cloned with your
+#                git credentials) or PANELS=<url or local .tar>
 # Env overrides: REPO_URL, BRANCH, DIR, CUDA (PyTorch wheel tag, e.g. cu121 / cu124 / cu118),
 #                GITHUB_TOKEN (read token if PANELS is a private GitHub release asset API URL).
 set -euo pipefail
@@ -15,7 +17,7 @@ if [ "$MODE" != "--train-only" ]; then
   : "${SEC_USER_AGENT:?set SEC_USER_AGENT=\"Your Name you@email.com\" (SEC requires a contact)}"
   export SEC_USER_AGENT
 else
-  : "${PANELS:?set PANELS to the panels archive URL or a local path}"
+  DATA_REPO=${DATA_REPO:-https://github.com/gudris-ai/Quant-Project-data.git}
 fi
 
 [ -d "$DIR/.git" ] || git clone -b "$BRANCH" "$REPO_URL" "$DIR"
@@ -36,11 +38,21 @@ print("torch", torch.__version__, "GPU", torch.cuda.get_device_name(0))
 PY
 
 if [ "$MODE" = "--train-only" ]; then
-  if [ -f "$PANELS" ]; then
+  if [ -n "${PANELS:-}" ] && [ -f "$PANELS" ]; then
     tar xf "$PANELS"
-  else
+  elif [ -n "${PANELS:-}" ]; then
     H=(); [ -n "${GITHUB_TOKEN:-}" ] && H=(-H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/octet-stream")
     curl -fL "${H[@]}" -o panels.tar "$PANELS" && tar xf panels.tar && rm panels.tar
+  else
+    D=$(mktemp -d "$DIR/.panels.XXXX")
+    git clone --depth 1 "$DATA_REPO" "$D"
+    for sha in "$D"/*.tar.sha256; do
+      tarf=${sha%.sha256}
+      cat "$tarf".part-* > "$tarf"
+      (cd "$D" && sha256sum -c "$(basename "$sha")")
+      tar xf "$tarf" && rm "$tarf"
+    done
+    rm -rf "$D"
   fi
   du -sh data/processed*
   echo "SETUP OK (train-only) $(git rev-parse --short HEAD)"
