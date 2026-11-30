@@ -73,14 +73,16 @@ def evaluate_run(cfg) -> dict:
     hz = panel.horizons
     fwd = panel.fwd
     fwd1 = fwd[..., 0]
+    step = int(hz[0])  # rebalance every hz[0] periods so booked returns never overlap
     signals = _signals(mp, bp, hz)
     bcfg = BacktestConfig(quantile=float(cfg.backtest.quantile), cost_bps=float(cfg.backtest.cost_bps),
-                          smooth_halflife=float(cfg.backtest.get("smooth_halflife", 0)), periods_per_year=ppy)
+                          smooth_halflife=float(cfg.backtest.get("smooth_halflife", 0)), periods_per_year=ppy / step)
     rows, curves, deciles = [], {}, {}
     for name, df in signals.items():
         df = df.dropna()
         ics = ic_report(df, fwd, panel.universe, hz, "s", ppy)
-        daily, st = run_backtest(df, fwd1, "s", bcfg)
+        bt = df[(df["t"] - df["t"].min()) % step == 0] if step > 1 else df
+        daily, st = run_backtest(bt, fwd1, "s", bcfg)
         curves[name] = daily
         row = {"signal": name}
         for k, v in ics.items():
