@@ -34,7 +34,7 @@ class Fold:
 
 def make_folds(dates: np.ndarray, wf, seq_len: int, max_horizon: int) -> list[Fold]:
     d = pd.DatetimeIndex(dates)
-    embargo = int(wf.get("embargo_days") or (max_horizon + 2))
+    embargo = max(int(wf.get("embargo_days") or 0), max_horizon + 1)
     val_days = int(wf.val_days)
     freq = wf.get("test_freq", "year")
     first = pd.Timestamp(str(wf.first_test))
