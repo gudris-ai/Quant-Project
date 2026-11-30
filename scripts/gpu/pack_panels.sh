@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=${1:?output directory}; NAME=${2:?archive name}; shift 2
-DIRS=("$@"); [ ${#DIRS[@]} -gt 0 ] || { echo "no directories given"; exit 1; }
+DIRS=("${@#./}"); [ ${#DIRS[@]} -gt 0 ] || { echo "no directories given"; exit 1; }
 mkdir -p "$OUT"
 rm -f "$OUT"/$NAME.tar.part-*
 tar cf - "${DIRS[@]}" | tee >(sha256sum | sed "s/-\$/$NAME.tar/" > "$OUT/$NAME.tar.sha256") \
