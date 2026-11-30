@@ -67,6 +67,7 @@ forward returns. Long-short is top minus bottom decile, 5 bps per side.
 | signal | IC 1d | IC 5d | IC 20d | ICIR 20d | net Sharpe, daily rebalance | net Sharpe, score EWMA hl=5 |
 |---|---|---|---|---|---|---|
 | MarketFormer h5 | 0.006 | 0.011 | 0.013 | 0.29 | -0.26 | 0.08 |
+| MarketFormer h1, trained without news | 0.009 | 0.016 | 0.023 | 0.45 | -0.03 | 0.30 |
 | LightGBM h5 | 0.013 | 0.017 | 0.027 | 0.62 | -0.08 | 0.40 |
 | Ridge h20 | 0.007 | 0.012 | 0.020 | 0.66 | -0.16 | 0.37 |
 | blend h5 (MarketFormer + LightGBM ranks) | 0.012 | 0.017 | 0.024 | 0.59 | -0.23 | 0.36 |
@@ -75,12 +76,12 @@ forward returns. Long-short is top minus bottom decile, 5 bps per side.
 - No signal is statistically significant after costs. Every deflated Sharpe ratio is below 0.6, against a usual bar
   of 0.95.
 - Quantiles are well calibrated. Realized coverage of the 10/25/50/75/90% quantiles is 10/25/49/74/90%.
-- Test-time ablation of the full model, IC at 1d/5d/20d:
-  - full model: 0.006/0.010/0.011
-  - no news: 0.006/0.006/-0.001
-  - no fundamentals: 0.003/0.006/0.010
-  - no market context: 0.008/0.007/0.005
-- News carries most of the 20-day signal, and fundamentals most of the 1-day signal.
+- **News hurts.** The model trained without news has about twice the IC of the model trained with it.
+  - The news model still relies on news: removing news at test time drops its 20-day IC from 0.011 to about 0.
+  - So the news features (20% coverage, PCA'd MiniLM headline embeddings) give the model something to overfit,
+    rather than signal it can use out of sample.
+- **Fundamentals drive the 1-day IC.** In the no-news model, removing fundamentals at test time cuts IC at 1/5/20
+  days from 0.008/0.013/0.018 to 0.001/0.005/0.013.
 - Across folds, validation IC usually peaks after the first epoch. The model overfits fast at this data size.
 - Cross-sectional prediction on large-cap US equities is hard. On this setup the multimodal transformer does not beat
   gradient-boosted trees on the same inputs.
