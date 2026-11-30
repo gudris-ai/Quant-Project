@@ -56,8 +56,28 @@ def cmd_train(cfg):
 
     panel = _panel(cfg)
     run_dir = ensure_dir(Path(cfg.paths.runs) / cfg.name)
+    _check_resume(cfg.to_dict(), run_dir)
     save_json(cfg.to_dict(), run_dir / "config.json")
     run_walkforward(cfg, panel, run_dir)
+
+
+RUNTIME_KEYS = {"threads", "workers", "device"}
+
+
+def _check_resume(new: dict, run_dir: Path) -> None:
+    """Refuse to resume a run whose saved fold outputs came from a different experiment configuration."""
+    old_path = run_dir / "config.json"
+    if not old_path.exists() or not any(run_dir.glob("preds_*.parquet")):
+        return
+    from marketformer.utils import load_json
+
+    def strip(c):
+        c = {k: dict(v) if isinstance(v, dict) else v for k, v in c.items()}
+        c["train"] = {k: v for k, v in c.get("train", {}).items() if k not in RUNTIME_KEYS}
+        return c
+
+    if strip(load_json(old_path)) != strip(new):
+        raise SystemExit(f"{run_dir} holds results from a different config; pass a new name=... or delete the run dir")
 
 
 def cmd_baselines(cfg):
