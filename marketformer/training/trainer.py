@@ -72,12 +72,16 @@ def pretrain(model: MarketFormer, panel: Panel, cfg, train_idx: np.ndarray, dev=
     ds = _datasets(panel, cfg, train_idx, train=True, require_target=False)
     dl = make_loader(ds, int(cfg.train.batch_dates), True, int(cfg.train.workers))
     opt = torch.optim.AdamW(model.parameters(), lr=float(pc.lr), weight_decay=float(cfg.train.weight_decay))
-    total = int(pc.epochs) * len(dl)
+    cap = int(pc.get("max_steps_per_epoch") or cfg.train.get("max_steps_per_epoch") or 10**9)
+    steps_per_epoch = min(len(dl), cap)
+    total = int(pc.epochs) * steps_per_epoch
     step, hist = 0, []
     model.train()
     for ep in range(int(pc.epochs)):
         t0, agg = time.time(), []
-        for b in dl:
+        for i, b in enumerate(dl):
+            if i >= steps_per_epoch:
+                break
             for g in opt.param_groups:
                 g["lr"] = cosine_lr(step, total, max(1, total // 20), float(pc.lr))
             loss, parts = model.pretrain_loss(to_device(b, dev), float(pc.mask_ratio))
@@ -87,6 +91,9 @@ def pretrain(model: MarketFormer, panel: Panel, cfg, train_idx: np.ndarray, dev=
             opt.step()
             step += 1
             agg.append(parts)
+            if (i + 1) % 100 == 0:
+                log.info("pretrain ep %d step %d/%d %.0fs loss %.4f", ep, i + 1, steps_per_epoch, time.time() - t0,
+                         float(loss))
         mean = pd.DataFrame(agg).mean().to_dict()
         hist.append(mean)
         log.info("pretrain ep %d %.0fs %s", ep, time.time() - t0, {k: round(v, 4) for k, v in mean.items()})
@@ -135,7 +142,8 @@ def evaluate_ic(model, panel: Panel, cfg, idx, dev="cpu", horizon: int | None = 
     return out
 
 
-def fit(model: MarketFormer, panel: Panel, cfg, train_idx, val_idx, dev="cpu", ckpt: Path | None = None) -> dict:
+def fit(model: MarketFormer, panel: Panel, cfg, train_idx, val_idx, dev="cpu", ckpt: Path | None = None,
+        epochs: int | None = None) -> dict:
     tc = cfg.train
     ds = _datasets(panel, cfg, train_idx, train=True)
     dl = make_loader(ds, int(tc.batch_dates), True, int(tc.workers))
@@ -143,10 +151,11 @@ def fit(model: MarketFormer, panel: Panel, cfg, train_idx, val_idx, dev="cpu", c
                              float(tc.get("listnet_weight", 0.0)), float(tc.get("quantile_weight", 1.0)))
     opt = torch.optim.AdamW(model.parameters(), lr=float(tc.lr), weight_decay=float(tc.weight_decay))
     steps_per_epoch = min(len(dl), int(tc.get("max_steps_per_epoch", 10**9)))
-    total = int(tc.epochs) * steps_per_epoch
+    epochs = int(epochs or tc.epochs)
+    total = epochs * steps_per_epoch
     sel_h = int(tc.select_horizon)
     best, best_state, bad, step, hist = -np.inf, None, 0, 0, []
-    for ep in range(int(tc.epochs)):
+    for ep in range(epochs):
         model.train()
         t0, agg = time.time(), []
         for i, b in enumerate(dl):
@@ -163,6 +172,8 @@ def fit(model: MarketFormer, panel: Panel, cfg, train_idx, val_idx, dev="cpu", c
             opt.step()
             step += 1
             agg.append({"loss": float(loss.detach()), **parts})
+            if (i + 1) % 100 == 0:
+                log.info("ep %d step %d/%d %.0fs loss %.4f", ep, i + 1, steps_per_epoch, time.time() - t0, float(loss))
         tr = pd.DataFrame(agg).mean().to_dict()
         val = evaluate_ic(model, panel, cfg, val_idx, dev)
         score = val[f"ic_{sel_h}"]

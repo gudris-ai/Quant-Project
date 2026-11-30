@@ -23,7 +23,7 @@ import pandas as pd
 from marketformer.data.fundamentals import build_fundamentals, fundamental_features
 from marketformer.data.universe import load_membership_snapshots, membership_matrix
 from marketformer.features.technical import characteristic_features, cs_rank, daily_sequence_features, log_ret
-from marketformer.utils import ensure_dir, get_logger, save_json
+from marketformer.utils import ensure_dir, get_logger, load_json, save_json
 
 log = get_logger(__name__)
 
@@ -88,7 +88,16 @@ def build_equity_panel(cfg) -> Path:
     # ---- characteristics: technical + fundamentals, ranked cross-sectionally among members
     chars = characteristic_features(c, v, rm)
     if dcfg.use_fundamentals:
-        fund, t2sic = build_fundamentals(raw / "sec", tickers, dates)
+        cache = Path(cfg.paths.interim) / "fundamentals.parquet"
+        key = {"tickers": tickers, "start": str(dates[0].date()), "end": str(dates[-1].date())}
+        if cache.exists() and load_json(cache.with_suffix(".json")).get("key") == key:
+            fund = pd.read_parquet(cache)
+            t2sic = load_json(cache.with_suffix(".json"))["t2sic"]
+        else:
+            fund, t2sic = build_fundamentals(raw / "sec", tickers, dates)
+            ensure_dir(cache.parent)
+            fund.to_parquet(cache)
+            save_json({"key": key, "t2sic": t2sic}, cache.with_suffix(".json"))
         fund = fund.set_index(["date", "ticker"])
         rc_long = rc.stack(future_stack=True).rename("raw_close")
         fund = fund.join(rc_long, how="left")

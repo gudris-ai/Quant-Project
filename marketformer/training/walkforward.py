@@ -95,20 +95,15 @@ def run_walkforward(cfg, panel: Panel, run_dir: str | Path) -> pd.DataFrame:
                 all_preds.append(pd.read_parquet(pred_path))
                 continue
             warm = k > 0 and cfg.walkforward.get("warm_start", True)
-            if warm:
-                cfg.train["epochs_effective"] = int(cfg.train.get("finetune_epochs", cfg.train.epochs))
-            epochs_backup = cfg.train["epochs"]
-            if warm:
-                cfg.train["epochs"] = cfg.train["epochs_effective"]
-            elif not cfg.walkforward.get("warm_start", True) and k > 0:
+            epochs = int(cfg.train.get("finetune_epochs", cfg.train.epochs)) if warm else int(cfg.train.epochs)
+            if k > 0 and not warm:
                 seed_everything(int(seed) + k)
                 model = build_model(panel, cfg)
                 if pre_ck.exists():
                     model.load_state_dict(torch.load(pre_ck))
-            log.info("fold %s seed %s: train %d val %d test %d dates", f.name, seed, len(f.train), len(f.val),
-                     len(f.test))
-            res = fit(model, panel, cfg, f.train, f.val, ckpt=ck)
-            cfg.train["epochs"] = epochs_backup
+            log.info("fold %s seed %s: train %d val %d test %d dates, %d epochs", f.name, seed, len(f.train),
+                     len(f.val), len(f.test), epochs)
+            res = fit(model, panel, cfg, f.train, f.val, ckpt=ck, epochs=epochs)
             save_json(res, run_dir / f"history_s{seed}_{f.name}.json")
             p = predict(model, panel, cfg, f.test)
             p["fold"], p["seed"] = f.name, seed
