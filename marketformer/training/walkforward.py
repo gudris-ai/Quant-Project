@@ -9,7 +9,6 @@ The embargo (>= longest target horizon + 1 day) guarantees no training/validatio
 from __future__ import annotations
 
 import re
-
 from dataclasses import dataclass
 from pathlib import Path
 
