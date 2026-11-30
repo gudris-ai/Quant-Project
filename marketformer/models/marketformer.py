@@ -115,10 +115,11 @@ class MarketFormer(nn.Module):
             t, p = self.lob_enc(flat(b["lob"]), flat(b["lob_extra"]) if "lob_extra" in b else None, masks.get("lob"))
             add("lob", t, p)
         if self.enabled["news"]:
-            present = flat(b["news_present"])
+            present, x = flat(b["news_present"]), flat(b["news"])
             if "news" in masks:
                 present = present & ~masks["news"]
-            t, p = self.news_enc(flat(b["news"]), present)
+                x = x.masked_fill(masks["news"][..., None], 0.0)
+            t, p = self.news_enc(x, present)
             add("news", t, p)
         if self.enabled["static"]:
             x = flat(b["static"]) if self.dims.n_static else torch.zeros(M, 1, device=b["price"].device)
